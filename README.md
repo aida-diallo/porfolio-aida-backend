@@ -34,6 +34,13 @@ La commande affiche le mot de passe (si généré) et la valeur `ADMIN_PASSWORD_
 
 Si le champ est vide en production, l'API répond `500 Mot de passe admin non configuré`.
 
+### Dépannage : « Mot de passe incorrect » après déploiement
+
+- Dans Render, la **clé** est `ADMIN_PASSWORD_HASH` et la **valeur** contient **uniquement** le hash, sans le préfixe `ADMIN_PASSWORD_HASH=` et sans guillemets. Le serveur tolère désormais ces erreurs de copie, mais la valeur propre est préférable.
+- Après **Save Changes**, faire un **Manual Deploy → Clear build cache & deploy** (ou redémarrer le service) : Render ne recharge pas toujours les variables sur un simple push.
+- Vérifier dans les logs Render la ligne `ADMIN_PASSWORD_HASH chargé (xxxx…, 60 caractères)`. La chaîne affichée doit commencer par `QP7SJ3ai` pour le mot de passe généré ci-dessus. Si elle est différente, la variable Render n'est pas la bonne.
+- Le service concerné est bien `porfolio-aida-backend` (c'est celui utilisé par le frontend Vercel).
+
 ## Sécurité
 
 La route utilitaire `POST /api/auth/hash` est exposée publiquement. Elle ne révèle pas le mot de passe admin, mais elle permet à n'importe qui de générer des hashes bcrypt ; envisagez de la supprimer ou de la protéger par le middleware `auth` en production.

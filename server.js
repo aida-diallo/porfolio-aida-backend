@@ -14,6 +14,15 @@ app.use(cors());
 app.use(express.json());
 
 // ==================== AUTH MIDDLEWARE ====================
+// Accepte la valeur brute du hash, mais aussi une copie avec le préfixe
+// "ADMIN_PASSWORD_HASH=" ou des guillemets (erreur fréquente dans les dashboards).
+const normalizeAdminHash = (value) => {
+  if (!value) return "";
+  const text = String(value).trim();
+  const match = text.match(/\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}/);
+  return match ? match[0] : text.replace(/^ADMIN_PASSWORD_HASH\s*=\s*/i, "").replace(/^["']|["']$/g, "");
+};
+
 const auth = (req, res, next) => {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
@@ -31,13 +40,13 @@ const auth = (req, res, next) => {
 // ==================== LOGIN ====================
 app.post('/api/auth/login', async (req, res) => {
   const { password } = req.body;
-  const adminHash = process.env.ADMIN_PASSWORD_HASH;
+  const adminHash = normalizeAdminHash(process.env.ADMIN_PASSWORD_HASH);
 
   if (!adminHash) {
     return res.status(500).json({ error: 'Mot de passe admin non configuré' });
   }
 
-  const valid = await bcrypt.compare(password, adminHash);
+  const valid = await bcrypt.compare(String(password || ''), adminHash);
   if (!valid) {
     return res.status(401).json({ error: 'Mot de passe incorrect' });
   }
@@ -308,6 +317,10 @@ const start = async () => {
     console.log('Connexion PostgreSQL OK');
     await sequelize.sync();
     console.log('Tables synchronisées');
+    const configuredHash = normalizeAdminHash(process.env.ADMIN_PASSWORD_HASH);
+    console.log(configuredHash
+      ? `ADMIN_PASSWORD_HASH chargé (${configuredHash.slice(7, 15)}…, ${configuredHash.length} caractères)`
+      : 'ADMIN_PASSWORD_HASH manquant');
     app.listen(PORT, () => {
       console.log(`Serveur portfolio demarre sur le port ${PORT}`);
     });
